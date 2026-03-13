@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ダイエットコーチ</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DietCoach">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+:root {
+  --primary: #4CAF50; --primary-light: #81C784; --primary-dark: #388E3C;
+  --bg: #f0f2f5; --chat-bg: #e8f5e9; --user-bubble: #DCF8C6; --coach-bubble: #FFFFFF;
+  --text: #1a1a1a; --text-light: #666; --shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN',Meiryo,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+.app{max-width:480px;margin:0 auto;height:100vh;display:flex;flex-direction:column;background:white;box-shadow:0 0 20px rgba(0,0,0,0.1)}
+.header{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:white;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.header-avatar{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px}
+.header-info h1{font-size:16px;font-weight:600} .header-info p{font-size:11px;opacity:0.85}
+.header-actions{margin-left:auto;display:flex;gap:8px}
+.header-btn{background:rgba(255,255,255,0.2);border:none;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:white;font-size:18px}
+.tab-bar{display:flex;background:white;border-bottom:1px solid #e0e0e0;flex-shrink:0}
+.tab{flex:1;padding:7px 0;text-align:center;font-size:10px;font-weight:500;color:var(--text-light);cursor:pointer;border-bottom:2px solid transparent}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-icon{font-size:15px;display:block;margin-bottom:1px}
+
+/* Views - CRITICAL: all views use column layout */
+.view{display:none;flex-direction:column;flex:1;overflow:hidden}
+
+/* Chat */
+.chat-area{flex:1;overflow-y:auto;padding:12px;background:var(--chat-bg);display:flex;flex-direction:column;gap:8px}
+.message-row{display:flex;gap:8px;max-width:85%;animation:fadeIn .3s ease}
+.message-row.user{align-self:flex-end;flex-direction:row-reverse}.message-row.coach{align-self:flex-start}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg-avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;background:#e8f5e9}
+.bubble{padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5;word-break:break-word;white-space:pre-wrap}
+.bubble.user-bubble{background:var(--user-bubble);border-bottom-right-radius:4px}
+.bubble.coach-bubble{background:var(--coach-bubble);border-bottom-left-radius:4px;box-shadow:var(--shadow)}
+.bubble .time{font-size:10px;color:var(--text-light);margin-top:4px;text-align:right}
+.bubble img{max-width:200px;border-radius:8px;margin:4px 0}
+.record-card{background:#f1f8e9;border:1px solid #c5e1a5;border-radius:12px;padding:10px;margin:4px 0;font-size:13px}
+.record-card .record-title{font-weight:600;color:var(--primary-dark);margin-bottom:4px;font-size:12px}
+.record-card .record-item{display:flex;justify-content:space-between;padding:2px 0}
+.typing{display:flex;gap:4px;padding:8px 14px}
+.typing span{width:8px;height:8px;border-radius:50%;background:#bbb;animation:typingAnim 1.4s infinite}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes typingAnim{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+.quick-actions{padding:8px 12px 0;flex-shrink:0;background:white}
+.qa-tabs{display:flex;gap:0;margin-bottom:6px;border-radius:10px;overflow:hidden;border:1px solid #e0e0e0}
+.qa-tab{flex:1;padding:7px 0;text-align:center;font-size:12px;font-weight:600;cursor:pointer;background:#f5f5f5;color:var(--text-light);border:none;transition:all .2s}
+.qa-tab.active{background:var(--primary);color:white}
+.qa-panel{display:flex;gap:6px;flex-wrap:wrap}
+.qa-panel.hidden{display:none}
+.quick-btn{background:#e8f5e9;border:1px solid #c8e6c9;border-radius:16px;padding:6px 12px;font-size:12px;cursor:pointer;color:var(--primary-dark);white-space:nowrap}
+.input-area{padding:8px 12px;background:white;border-top:1px solid #e0e0e0;display:flex;align-items:flex-end;gap:8px;flex-shrink:0}
+.input-actions{display:flex;gap:4px;flex-shrink:0}
+.action-btn{background:none;border:none;width:36px;height:36px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--text-light)}
+.action-btn.recording{color:#f44336;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.text-input{flex:1;border:1px solid #e0e0e0;border-radius:22px;padding:10px 16px;font-size:14px;outline:none;resize:none;max-height:100px;min-height:40px;font-family:inherit;line-height:1.4}
+.text-input:focus{border-color:var(--primary)}
+.send-btn{background:var(--primary);border:none;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:white;font-size:20px;flex-shrink:0}
+
+/* Scrollable content area */
+.stats-view{padding:16px;background:var(--bg);flex:1;overflow-y:auto}
+.stat-card{background:white;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.stat-card h3{font-size:14px;color:var(--text-light);margin-bottom:8px}
+.stat-value{font-size:32px;font-weight:700;color:var(--primary-dark)}
+.stat-unit{font-size:14px;color:var(--text-light);margin-left:4px}
+.stat-change{font-size:12px;margin-top:4px}
+.stat-change.positive{color:#f44336}.stat-change.negative{color:var(--primary)}
+.goal-bar{background:#e0e0e0;border-radius:10px;height:8px;margin-top:8px;overflow:hidden}
+.goal-fill{height:100%;border-radius:10px;background:linear-gradient(90deg,var(--primary-light),var(--primary));transition:width .5s ease}
+.chart-container{background:white;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.chart-container h3{font-size:14px;color:var(--text-light);margin-bottom:12px}
+.chart-svg{width:100%}
+
+/* Body Comp */
+.body-comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.bc-item{background:#f5f5f5;border-radius:10px;padding:10px;text-align:center}
+.bc-item .bc-label{font-size:11px;color:var(--text-light);margin-bottom:2px}
+.bc-item .bc-val{font-size:20px;font-weight:700;color:var(--primary-dark)}
+.bc-item .bc-unit{font-size:11px;color:var(--text-light)}
+.bc-form{background:white;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.bc-form h3{font-size:14px;color:var(--text-light);margin-bottom:12px}
+.bc-input-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.bc-input-row label{font-size:13px;width:100px;flex-shrink:0}
+.bc-input-row input{flex:1;border:1px solid #e0e0e0;border-radius:8px;padding:8px 10px;font-size:15px;outline:none;text-align:right}
+.bc-input-row input:focus{border-color:var(--primary)}
+.bc-input-row .unit{font-size:13px;color:var(--text-light);width:30px}
+.bc-date-row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.bc-date-row label{font-size:13px;width:100px;flex-shrink:0}
+.bc-date-row input{flex:1;border:1px solid #e0e0e0;border-radius:8px;padding:8px 10px;font-size:14px;outline:none}
+.bc-result{background:#f1f8e9;border-radius:12px;padding:12px;margin-top:12px}
+.bc-result h4{font-size:13px;color:var(--primary-dark);margin-bottom:8px}
+.bc-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bc-result-item{font-size:13px}.bc-result-item span{font-weight:600;color:var(--primary-dark)}
+.bc-save-btn{width:100%;padding:12px;background:var(--primary);color:white;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;margin-top:12px}
+.bc-save-btn:hover{background:var(--primary-dark)}.bc-save-btn:disabled{background:#ccc;cursor:default}
+
+/* ====== Training (green unified) ====== */
+.tr-date-nav{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px;background:white;border-bottom:1px solid #e0e0e0;flex-shrink:0}
+.tr-date-nav button{background:var(--primary);color:white;border:none;border-radius:8px;padding:6px 14px;font-size:14px;cursor:pointer;font-weight:600}
+.tr-date-nav button:hover{background:var(--primary-dark)}
+.tr-date-nav button.tr-today-btn{background:#e8f5e9;color:var(--primary-dark);border:1px solid #c8e6c9;font-size:12px;padding:4px 10px}
+.tr-date-label{font-size:15px;font-weight:600;color:var(--text);min-width:120px;text-align:center;cursor:pointer}
+.tr-date-label input{border:none;font-size:15px;font-weight:600;color:var(--text);text-align:center;outline:none;width:130px;background:transparent}
+.tr-summary-bar{display:flex;gap:6px;padding:10px 12px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));flex-shrink:0}
+.tr-summary-item{flex:1;text-align:center;background:rgba(255,255,255,0.15);border-radius:8px;padding:6px 4px}
+.tr-summary-item .tr-label{font-size:9px;color:rgba(255,255,255,0.85)}.tr-summary-item .tr-val{font-size:18px;font-weight:700;color:white}
+.tr-content{flex:1;overflow-y:auto;padding:12px;background:var(--bg)}
+.tr-exercise-card{background:white;border-radius:14px;margin-bottom:10px;box-shadow:var(--shadow);overflow:hidden}
+.tr-exercise-header{background:var(--primary);color:white;padding:10px 14px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.tr-exercise-header .tr-remove{background:none;border:none;color:rgba(255,255,255,0.7);font-size:18px;cursor:pointer;padding:0 4px}
+.tr-set-table{width:100%;border-collapse:collapse}
+.tr-set-table th{font-size:11px;color:var(--text-light);padding:6px 8px;text-align:center;border-bottom:1px solid #f0f0f0;font-weight:500}
+.tr-set-table td{padding:6px 4px;text-align:center;border-bottom:1px solid #f5f5f5;vertical-align:middle}
+.tr-set-input{width:56px;border:1px solid #e0e0e0;border-radius:6px;padding:6px 4px;font-size:14px;text-align:center;outline:none}
+.tr-set-input:focus{border-color:var(--primary)}
+.tr-set-num{font-weight:600;color:var(--text-light);font-size:13px}
+.tr-rm{font-size:12px;color:var(--text-light)}
+.tr-delete-set{background:none;border:none;color:#ddd;font-size:16px;cursor:pointer;padding:2px 6px}
+.tr-delete-set:hover{color:#f44336}
+.tr-add-set{width:100%;padding:8px;background:none;border:none;border-top:1px solid #f0f0f0;color:var(--text-light);font-size:20px;cursor:pointer}
+.tr-add-set:hover{background:#fafafa}
+.tr-bottom-bar{display:flex;gap:8px;padding:10px 12px;background:white;border-top:1px solid #e0e0e0;flex-shrink:0}
+.tr-btn{flex:1;padding:10px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;text-align:center;border:none}
+.tr-btn-add{background:var(--primary);color:white}.tr-btn-add:hover{background:var(--primary-dark)}
+.tr-btn-rest{background:#e8f5e9;color:var(--primary-dark);border:1px solid #c8e6c9}.tr-btn-rest:hover{background:#c8e6c9}
+.tr-empty{text-align:center;padding:60px 16px;color:var(--text-light)}
+.tr-empty-icon{font-size:48px;margin-bottom:12px;opacity:0.5}
+.tr-empty-text{font-size:14px;line-height:1.6}
+
+/* Exercise picker */
+.picker-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:flex-end;justify-content:center;z-index:100}
+.picker-modal{background:white;border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:80vh;display:flex;flex-direction:column}
+.picker-header{padding:16px;border-bottom:1px solid #e0e0e0;display:flex;justify-content:space-between;align-items:center}
+.picker-header h3{font-size:16px}.picker-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--text-light)}
+.picker-body{overflow-y:auto;padding:0}
+.picker-group-header{background:var(--primary);color:white;padding:8px 16px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.picker-group-header .last-time{font-weight:400;opacity:0.85;font-size:12px}
+.picker-item{padding:12px 16px;border-bottom:1px solid #f0f0f0;cursor:pointer;font-size:14px}
+.picker-item:hover{background:#e8f5e9}
+.picker-item:active{background:#c8e6c9}
+.picker-add-item{padding:10px 16px;color:var(--primary);font-size:13px;cursor:pointer;border-bottom:1px solid #f0f0f0}
+.picker-add-item:hover{background:#f5f5f5}
+
+/* Rest timer */
+.rest-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:100}
+.rest-modal{background:white;border-radius:20px;padding:32px;text-align:center;width:280px}
+.rest-modal h3{font-size:16px;color:var(--text-light);margin-bottom:12px}
+.rest-timer-display{font-size:64px;font-weight:700;color:var(--primary);margin:12px 0}
+.rest-btns{display:flex;gap:8px;margin-top:16px}
+.rest-btns button{flex:1;padding:10px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;border:none}
+.rest-skip{background:#f5f5f5;color:var(--text-light)}.rest-extend{background:#e8f5e9;color:var(--primary-dark)}
+
+/* Calendar */
+.calendar-container{background:white;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-header h3{font-size:16px;font-weight:600}
+.cal-nav{background:none;border:1px solid #e0e0e0;border-radius:8px;padding:4px 12px;cursor:pointer;font-size:14px}
+.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-bottom:4px}
+.cal-weekdays span{font-size:11px;color:var(--text-light);padding:4px 0}
+.cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-day{position:relative;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:13px;cursor:default}
+.cal-day.other-month{color:#ccc}.cal-day.today{background:#e8f5e9;font-weight:700}
+.cal-day .cal-dots{display:flex;gap:2px;position:absolute;bottom:3px}
+.cal-day .cal-dot{width:5px;height:5px;border-radius:50%}
+.cal-dot.weight{background:#2196F3}.cal-dot.exercise{background:#FF9800}.cal-dot.training{background:var(--primary-dark)}.cal-dot.meal{background:var(--primary-light)}
+.cal-legend{display:flex;gap:10px;margin-top:10px;justify-content:center;flex-wrap:wrap}
+.cal-legend-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-light)}
+.cal-legend-dot{width:8px;height:8px;border-radius:50%}
+
+/* History */
+.records-list{background:white;border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+.records-list h3{font-size:14px;color:var(--text-light);margin-bottom:12px}
+.record-entry{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f0}
+.record-entry:last-child{border-bottom:none}
+.record-icon{font-size:24px}.record-detail{flex:1}
+.record-detail .label{font-size:12px;color:var(--text-light)}.record-detail .value{font-size:15px;font-weight:500}
+.bc-detail{font-size:11px;color:var(--text-light);margin-top:2px}
+
+/* Modal */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{background:white;border-radius:20px;padding:24px;width:90%;max-width:400px;max-height:80vh;overflow-y:auto}
+.modal h2{font-size:18px;margin-bottom:16px}
+.modal-close{float:right;background:none;border:none;font-size:24px;cursor:pointer;color:var(--text-light)}
+.settings-group{margin-bottom:16px}.settings-group h3{font-size:14px;color:var(--text-light);margin-bottom:8px}
+.setting-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f0f0}
+.setting-item:last-child{border-bottom:none}.setting-label{font-size:14px}
+.setting-input{border:1px solid #e0e0e0;border-radius:8px;padding:6px 10px;font-size:14px;width:120px;text-align:right;outline:none}
+.save-btn{width:100%;padding:12px;background:var(--primary);color:white;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#ccc;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="header">
+    <div class="header-avatar">🌿</div>
+    <div class="header-info"><h1>ダイエットコーチ</h1><p id="headerGoal"></p></div>
+    <div class="header-actions"><button class="header-btn" onclick="toggleSettings()">⚙️</button></div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab active" data-tab="chat" onclick="switchTab('chat')"><span class="tab-icon">💬</span>チャット</div>
+    <div class="tab" data-tab="training" onclick="switchTab('training')"><span class="tab-icon">🏋️</span>筋トレ</div>
+    <div class="tab" data-tab="body" onclick="switchTab('body')"><span class="tab-icon">⚖️</span>体組成</div>
+    <div class="tab" data-tab="calendar" onclick="switchTab('calendar')"><span class="tab-icon">📅</span>カレンダー</div>
+    <div class="tab" data-tab="stats" onclick="switchTab('stats')"><span class="tab-icon">📊</span>統計</div>
+    <div class="tab" data-tab="history" onclick="switchTab('history')"><span class="tab-icon">📋</span>記録</div>
+  </div>
+
+  <!-- Chat -->
+  <div class="view" id="chatView" style="display:flex">
+    <div class="chat-area" id="chatArea"></div>
+    <div class="quick-actions" id="quickActions">
+      <div class="qa-tabs">
+        <button class="qa-tab active" onclick="switchQA('record',this)">📝 記録する</button>
+        <button class="qa-tab" onclick="switchQA('consult',this)">💬 相談する</button>
+      </div>
+      <div class="qa-panel" id="qaRecord">
+        <button class="quick-btn" onclick="setInput('体重 ')">⚖️ 体重</button>
+        <button class="quick-btn" onclick="quickSend('今朝7時に起きました！')">☀️ 起床</button>
+        <button class="quick-btn" onclick="setInput('朝食: ')">🍽️ 食事</button>
+        <button class="quick-btn" onclick="setInput('エアロバイク')">🏃 有酸素</button>
+      </div>
+      <div class="qa-panel hidden" id="qaConsult">
+        <button class="quick-btn" onclick="quickSend('お昼何食べたらいい？')">🍽️ 食事相談</button>
+        <button class="quick-btn" onclick="quickSend('進捗を教えて')">📊 進捗確認</button>
+        <button class="quick-btn" onclick="quickSend('モチベが上がらない...')">💪 モチベ</button>
+        <button class="quick-btn" onclick="quickSend('間食のおすすめは？')">🍎 間食</button>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-actions">
+        <button class="action-btn" onclick="document.getElementById('photoInput').click()">📷</button>
+        <button class="action-btn" id="voiceBtn" onclick="toggleVoice()">🎤</button>
+      </div>
+      <textarea class="text-input" id="textInput" placeholder="メッセージを入力..." rows="1" onkeydown="handleKeyDown(event)"></textarea>
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+      <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhoto(event)">
+    </div>
+  </div>
+
+  <!-- Training -->
+  <div class="view" id="trainingView">
+    <div class="tr-date-nav" id="trDateNav"></div>
+    <div class="tr-summary-bar" id="trSummaryBar"></div>
+    <div class="tr-content" id="trContent"></div>
+    <div class="tr-bottom-bar">
+      <button class="tr-btn tr-btn-add" onclick="openExercisePicker()">＋ 種目を追加</button>
+      <button class="tr-btn tr-btn-rest" onclick="startRest(90)">⏱ レスト 90秒</button>
+    </div>
+  </div>
+
+  <!-- Body Comp -->
+  <div class="view" id="bodyView"><div class="stats-view" id="bodyContent"></div></div>
+  <!-- Calendar -->
+  <div class="view" id="calendarView"><div class="stats-view" id="calendarContent"></div></div>
+  <!-- Stats -->
+  <div class="view" id="statsView"><div class="stats-view" id="statsContent"></div></div>
+  <!-- History -->
+  <div class="view" id="historyView"><div class="stats-view" id="historyContent"></div></div>
+</div>
+
+<!-- Settings -->
+<div class="modal-overlay hidden" id="settingsModal" onclick="toggleSettings()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="toggleSettings()">✕</button>
+    <h2>⚙️ 設定</h2>
+    <div class="settings-group"><h3>プロフィール</h3>
+      <div class="setting-item"><span class="setting-label">名前</span><input class="setting-input" id="setName"></div>
+      <div class="setting-item"><span class="setting-label">身長 (cm)</span><input class="setting-input" id="setHeight" type="number"></div>
+      <div class="setting-item"><span class="setting-label">目標体重 (kg)</span><input class="setting-input" id="setTarget" type="number" step="0.1"></div>
+      <div class="setting-item"><span class="setting-label">開始時体重 (kg)</span><input class="setting-input" id="setStart" type="number" step="0.1"></div>
+    </div>
+    <div class="settings-group"><h3>AIコーチ設定</h3>
+      <div class="setting-item"><span class="setting-label">Gemini APIキー</span><input class="setting-input" id="setApiKey" type="password" placeholder="未設定" style="width:160px;font-size:12px"></div>
+      <div style="font-size:11px;color:var(--text-light);padding:4px 0">未設定 → オフラインモード（パターンマッチ）<br><a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--primary)">Google AI StudioでAPIキーを取得</a></div>
+    </div>
+    <button class="save-btn" onclick="saveSettings()">保存する</button>
+  </div>
+</div>
+<!-- Exercise Picker -->
+<div class="picker-overlay hidden" id="exercisePicker" onclick="closeExercisePicker()">
+  <div class="picker-modal" onclick="event.stopPropagation()">
+    <div class="picker-header"><h3>種目を選択</h3><button class="picker-close" onclick="closeExercisePicker()">✕</button></div>
+    <div class="picker-body" id="pickerBody"></div>
+  </div>
+</div>
+<!-- Rest Timer -->
+<div class="rest-overlay hidden" id="restOverlay">
+  <div class="rest-modal">
+    <h3>⏱ レスト中</h3>
+    <div class="rest-timer-display" id="restTimer">90</div>
+    <div class="rest-btns">
+      <button class="rest-skip" onclick="stopRest()">スキップ</button>
+      <button class="rest-extend" onclick="extendRest(30)">+30秒</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== Data Store ======
+var DataStore={
+  _data:{
+    profile:{name:'Ryoma',targetWeight:70,currentWeight:78.5,startWeight:82,height:175,startDate:'2026-02-01'},
+    records:[
+      {date:'2026-03-06',type:'weight',value:79.2},
+      {date:'2026-03-07',type:'weight',value:79.0},
+      {date:'2026-03-08',type:'weight',value:78.8,bodyFat:22.5,musclePct:35.2},
+      {date:'2026-03-09',type:'weight',value:78.9},
+      {date:'2026-03-10',type:'weight',value:78.6,bodyFat:22.3,musclePct:35.4},
+      {date:'2026-03-11',type:'weight',value:78.5,bodyFat:22.1,musclePct:35.5},
+      {date:'2026-03-11',type:'exercise',value:'エアロバイク 30分'},
+      {date:'2026-03-11',type:'meal',value:'朝: プロテイン、昼: サラダチキン定食'},
+      {date:'2026-03-11',type:'wake',value:'6:30'},
+      {date:'2026-03-10',type:'exercise',value:'ウォーキング 40分'}
+    ],
+    exercises:{
+      '胸':['ワンハンドケーブルクロスオーバー','インクラインケーブルフライ (下部)','ダンベルフライ&プレス','ベンチプレス','ダンベルプレス'],
+      '背中':['チューブベントオーバーロー','ダンベルベンチロー','斜め懸垂','チンニング（懸垂）','ダンベルベントオーバーローイング','ダンベルデッドリフト','ダンベルワンハンドローイング'],
+      '脚':['ベンチステップアップ','ワンハンドダンベルブルガリアンスクワット','ダンベルカーフレイズ','バーベルスクワット'],
+      '肩':['サイドレイズ','フロントレイズ','ショルダープレス','リアデルトフライ'],
+      '腕':['ダンベルカール','トライセプスエクステンション','ハンマーカール'],
+      '腹':['クランチ','レッグレイズ','プランク','ロシアンツイスト']
+    },
+    trainingLog:[]
+  },
+  init:function(){try{var s=localStorage.getItem('dietCoachData_v3');if(s){var p=JSON.parse(s);if(p.profile)this._data.profile=p.profile;if(p.records)this._data.records=p.records;if(p.exercises)this._data.exercises=p.exercises;if(p.trainingLog)this._data.trainingLog=p.trainingLog}}catch(e){}},
+  save:function(){try{localStorage.setItem('dietCoachData_v3',JSON.stringify(this._data))}catch(e){}},
+  get:function(k){return this._data[k]},set:function(k,v){this._data[k]=v;this.save()},
+  addRecord:function(r){r.date=r.date||new Date().toISOString().split('T')[0];this._data.records.push(r);this.save()},
+  addBodyComp:function(d,w,bf,mp){this._data.records=this._data.records.filter(function(r){return!(r.date===d&&r.type==='weight')});var rec={date:d,type:'weight',value:w};if(bf)rec.bodyFat=parseFloat(bf);if(mp)rec.musclePct=parseFloat(mp);this._data.records.push(rec);this.save()},
+  getWeightHistory:function(){return this._data.records.filter(function(r){return r.type==='weight'}).sort(function(a,b){return a.date.localeCompare(b.date)})},
+  getBodyCompHistory:function(){return this._data.records.filter(function(r){return r.type==='weight'&&(r.bodyFat||r.musclePct)}).sort(function(a,b){return a.date.localeCompare(b.date)})},
+  getTodayRecords:function(){var t=new Date().toISOString().split('T')[0];return this._data.records.filter(function(r){return r.date===t})},
+  getLatestWeight:function(){var w=this.getWeightHistory();return w.length?w[w.length-1].value:null},
+  getLatestBodyComp:function(){var b=this.getBodyCompHistory();return b.length?b[b.length-1]:null},
+  getRecordDates:function(){var d={};this._data.records.forEach(function(r){if(!d[r.date])d[r.date]=[];if(d[r.date].indexOf(r.type)===-1)d[r.date].push(r.type)});this._data.trainingLog.forEach(function(t){if(!d[t.date])d[t.date]=[];if(d[t.date].indexOf('training')===-1)d[t.date].push('training')});return d},
+  getTrainingByDate:function(d){var l=this._data.trainingLog.filter(function(x){return x.date===d});return l.length?l[0]:null},
+  getTodayTraining:function(){return this.getTrainingByDate(new Date().toISOString().split('T')[0])},
+  saveTraining:function(s){var idx=-1;this._data.trainingLog.forEach(function(l,i){if(l.date===s.date)idx=i});if(idx>=0)this._data.trainingLog[idx]=s;else this._data.trainingLog.push(s);this.save()},
+  getLastTrainingDate:function(bp){var dates=[];this._data.trainingLog.forEach(function(l){l.exercises.forEach(function(e){if(e.bodyPart===bp&&dates.indexOf(l.date)===-1)dates.push(l.date)})});dates.sort().reverse();return dates.length?dates[0]:null},
+  addExercise:function(bp,n){if(!this._data.exercises[bp])this._data.exercises[bp]=[];if(this._data.exercises[bp].indexOf(n)===-1){this._data.exercises[bp].push(n);this.save()}}
+};
+
+function calcBodyComp(w,h,bf,mp){var hm=h/100;return{bmi:w&&h?(w/(hm*hm)).toFixed(1):'-',fatMass:bf!==null?(w*bf/100).toFixed(1):'-',leanMass:bf!==null?(w*(1-bf/100)).toFixed(1):'-',muscleMass:mp!==null?(w*mp/100).toFixed(1):'-'}}
+
+// ====== Training Session ======
+var currentSession=null;
+var trainingDate=new Date().toISOString().split('T')[0];
+function ensureSession(){
+  if(!currentSession||currentSession.date!==trainingDate){
+    var existing=DataStore.getTrainingByDate(trainingDate);
+    currentSession=existing||{date:trainingDate,exercises:[]};
+  }
+  return currentSession;
+}
+function saveSession(){if(currentSession)DataStore.saveTraining(currentSession)}
+function calcRM(w,r){return r<=0||w<=0?0:Math.round(w*(1+r/30)*10)/10}
+
+// ====== Recipes ======
+var Recipes={
+  lunch:[{name:'鶏むね肉のレモンハーブグリル',cal:350,protein:35,time:20,ingredients:['鶏むね肉','レモン汁','オリーブオイル','ハーブソルト','ベビーリーフ'],steps:'鶏むね肉にレモン汁とハーブソルトで10分。フライパンで両面焼く。'},{name:'サバ缶とアボカドのサラダボウル',cal:420,protein:25,time:10,ingredients:['サバ水煮缶','アボカド','トマト','レタス','玄米','ポン酢'],steps:'レタスに玄米、サバ缶、アボカド・トマトを乗せポン酢をかける。'},{name:'エビとブロッコリーの塩炒め',cal:300,protein:28,time:15,ingredients:['むきエビ','ブロッコリー','にんにく','ごま油','塩コショウ'],steps:'ブロッコリーをレンジ加熱。エビと炒め合わせ塩コショウで味付け。'}],
+  dinner:[{name:'鮭のホイル焼き',cal:320,protein:28,time:25,ingredients:['鮭','玉ねぎ','きのこ','レモン','味噌'],steps:'ホイルに材料を包み蒸し焼き。'},{name:'豚しゃぶサラダ',cal:350,protein:25,time:15,ingredients:['豚ロース','レタス','きゅうり','トマト','ポン酢'],steps:'豚肉を茹でて冷やし野菜に乗せる。'},{name:'鶏団子と白菜の鍋',cal:380,protein:30,time:20,ingredients:['鶏ひき肉','白菜','豆腐','ネギ','生姜'],steps:'鶏団子を作り白菜と豆腐を煮る。'}],
+  snacks:[{name:'ギリシャヨーグルト+ナッツ',cal:150,protein:15},{name:'ゆで卵',cal:80,protein:7},{name:'プロテインバー',cal:180,protein:15}]
+};
+
+// ====== AI Coach ======
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function getDayStreak(){var recs=DataStore.get('records'),today=new Date(),streak=0;for(var i=0;i<60;i++){var d=new Date(today);d.setDate(d.getDate()-i);var ds=d.toISOString().split('T')[0];var has=recs.some(function(r){return r.date===ds})||DataStore.getTrainingByDate(ds);if(has)streak++;else if(i>0)break}return streak}
+function getWeekExCount(){var recs=DataStore.get('records'),now=new Date(),count=0;for(var i=0;i<7;i++){var d=new Date(now);d.setDate(d.getDate()-i);var ds=d.toISOString().split('T')[0];if(recs.some(function(r){return r.date===ds&&(r.type==='exercise'||r.type==='training')})||DataStore.getTrainingByDate(ds))count++}return count}
+
+function getAIResponse(msg){
+  var m=msg.toLowerCase(),p=DataStore.get('profile'),lat=DataStore.getLatestWeight(),h=new Date().getHours();
+  var streak=getDayStreak(),weekEx=getWeekExCount();
+  var nm=msg.match(/(\d+\.?\d*)\s*(?:kg|キロ)/);
+
+  // === 体重記録 ===
+  if(nm&&(m.indexOf('体重')>=0||m.indexOf('kg')>=0||m.indexOf('キロ')>=0||m.indexOf('測')>=0)){
+    var w=parseFloat(nm[1]);DataStore.addRecord({type:'weight',value:w});
+    var d=lat?(w-lat).toFixed(1):0,remain=(w-p.targetWeight).toFixed(1),total=(p.startWeight-w).toFixed(1);
+    var prog=Math.min(100,Math.max(0,((p.startWeight-w)/(p.startWeight-p.targetWeight)*100))).toFixed(0);
+    var txt='';
+    if(d<0){
+      txt=pick(['素晴らしい！🎉','いいですね！🔥','着実に落ちてますね！💪'])+'\n\n';
+      txt+='📊 体重 '+w+'kg（前回比 '+d+'kg）\n';
+      txt+='開始から -'+total+'kg、目標まであと'+remain+'kg\n達成率: '+prog+'%\n\n';
+      txt+=pick([
+        'この調子です！食事と運動のバランスが取れてる証拠ですよ。',
+        '減量ペース良好です。無理せずこのまま継続していきましょう。',
+        '結果が出てますね。'+p.name+'さんの努力が数字に表れてます！'
+      ]);
+      if(weekEx>=3)txt+='\n今週もう'+weekEx+'日運動してるのも大きいですね👏';
+    } else if(d==0){
+      txt='📊 体重 '+w+'kg（前回と同じ）\n目標まであと'+remain+'kg\n\n';
+      txt+=pick([
+        '横ばいの時期は体が適応しているサインです。焦らずいきましょう！',
+        '変動がない日もあります。体組成では変化が起きてるかもしれません。筋トレの成果は体重だけでは測れないですよ。',
+        'キープできてるのも実力です！ここで食事を少し見直すとまた動き出すかも。'
+      ]);
+    } else {
+      txt='📊 体重 '+w+'kg（前回比 +'+Math.abs(d)+'kg）\n\n';
+      txt+=pick([
+        '少し増えましたが、一日の変動は水分や食事のタイミングでも変わります。トレンドで見ていきましょう！',
+        '気にしすぎないでください！体重は日々上下するもの。開始時'+p.startWeight+'kgから'+total+'kg減ってる事実は変わりません💪',
+        '増えた日こそ冷静に。塩分が多かったり、前日の筋トレで筋肉に水分が溜まってる可能性もあります。'
+      ]);
+      if(total>1)txt+='\n\nトータルでは -'+total+'kg。大きな流れでは順調ですよ！';
+    }
+    if(streak>=3)txt+='\n\n🔥 '+streak+'日連続で記録中！継続は力なり。';
+    return{text:txt,record:{type:'weight',value:w}};
+  }
+
+  // === 起床 ===
+  if(m.indexOf('起き')>=0||m.indexOf('おはよう')>=0){
+    var wt=h+':'+String(new Date().getMinutes()).padStart(2,'0');DataStore.addRecord({type:'wake',value:wt});
+    var earlyTips=['起きてすぐコップ一杯の水を飲むと代謝が上がりますよ💧','朝の光を浴びると体内時計がリセットされて、夜の睡眠の質も上がります☀️','朝食は起床後1時間以内に。タンパク質を20g以上摂ると筋肉の分解を防げます。'];
+    var lateTips=['少し遅めの起床ですね。休息も大事！その分夕食は軽めにすると体重管理しやすいですよ。','起きたてはまず水分補給から。白湯がおすすめです🍵'];
+    var txt='☀️ おはようございます、'+p.name+'さん！\n'+wt+' 起床記録しました。\n\n';
+    txt+=(h<=7?pick(earlyTips):(h<=9?pick(earlyTips.concat(lateTips)):pick(lateTips)));
+    if(streak>=3)txt+='\n\n📱 '+streak+'日連続で記録中。朝の習慣、定着してきてますね！';
+    return{text:txt,record:{type:'wake',value:wt}};
+  }
+
+  // === 食事相談 ===
+  if(m.indexOf('何食べ')>=0||m.indexOf('おすすめ')>=0||m.indexOf('レシピ')>=0||m.indexOf('献立')>=0||m.indexOf('何にしよ')>=0){
+    var isDin=(h>=16)||m.indexOf('夜')>=0||m.indexOf('夕')>=0;var isSnk=m.indexOf('間食')>=0||m.indexOf('おやつ')>=0;
+    if(isSnk){var s=pick(Recipes.snacks);return{text:'🍎 間食のおすすめ！\n\n'+s.name+'\n約'+s.cal+'kcal / タンパク質'+s.protein+'g\n\n間食はタンパク質を含むものを選ぶと、筋肉の維持と満腹感の両方に効果的です。甘いものが食べたい時は、ギリシャヨーグルトにはちみつを少しかけるのもいいですよ🍯'}}
+    var arr=isDin?Recipes.dinner:Recipes.lunch;var r=pick(arr);
+    var txt='🍽️ '+p.name+'さんへの'+(isDin?'夕食':'ランチ')+'おすすめ！\n\n';
+    txt+='【'+r.name+'】\n約'+r.cal+'kcal / タンパク質'+r.protein+'g';
+    if(r.time)txt+=' / 調理時間'+r.time+'分';
+    txt+='\n\n📝 材料:\n'+r.ingredients.join('、')+'\n\n👨‍🍳 作り方:\n'+r.steps;
+    txt+='\n\n💡 ';
+    txt+=pick([
+      'タンパク質がしっかり摂れるメニューです。筋トレと合わせると効果的！',
+      'カロリーを抑えながら満足感のある内容になってます。',
+      isDin?'夕食は就寝3時間前までに済ませるのが理想です。':'午後のパフォーマンスを上げるために、炭水化物も適量摂りましょう。'
+    ]);
+    return{text:txt};
+  }
+
+  // === 運動記録 ===
+  if(m.indexOf('エアロバイク')>=0||m.indexOf('ウォーキング')>=0||m.indexOf('ランニング')>=0||m.indexOf('筋トレ')>=0||m.indexOf('運動')>=0||m.indexOf('トレーニング')>=0||m.indexOf('乗っ')>=0||m.indexOf('走')>=0||m.indexOf('泳')>=0||m.indexOf('ヨガ')>=0||m.indexOf('ストレッチ')>=0){
+    DataStore.addRecord({type:'exercise',value:msg});
+    var txt=pick(['ナイストレーニング！🔥','お疲れ様です！💪','素晴らしい行動力ですね！🏃'])+'\n\n';
+    txt+='運動記録: 「'+msg+'」\n\n';
+    // 具体的なアドバイス
+    if(m.indexOf('エアロバイク')>=0||m.indexOf('バイク')>=0){
+      txt+=pick([
+        '有酸素運動は脂肪燃焼に効果的です。心拍数を最大心拍の60-70%に保つと脂肪がエネルギー源として使われやすくなります。',
+        'エアロバイクは関節への負担が少なく、継続しやすい運動ですね。慣れてきたらインターバルトレーニング（30秒全力→60秒ゆっくり）を入れると効果UP！'
+      ]);
+    } else if(m.indexOf('ウォーキング')>=0||m.indexOf('歩')>=0){
+      txt+=pick([
+        'ウォーキングは脂肪燃焼の基本！少し早歩きを意識すると消費カロリーが1.5倍になります。',
+        '食後30分以内のウォーキングは血糖値の急上昇を抑えて、脂肪の蓄積を防ぐ効果がありますよ。'
+      ]);
+    } else if(m.indexOf('ランニング')>=0||m.indexOf('走')>=0){
+      txt+=pick([
+        '走った後は筋肉の回復のためにプロテインを30分以内に摂りましょう。',
+        'ランニング後のストレッチも忘れずに。怪我の予防と回復の促進に大切です。'
+      ]);
+    } else {
+      txt+=pick([
+        '運動後はタンパク質の補給を忘れずに！ゴールデンタイム（30分以内）にプロテインを摂ると筋合成が高まります。',
+        '運動を継続できてるのが何より大事です。'+p.name+'さんのペースで続けていきましょう！'
+      ]);
+    }
+    if(weekEx>=3)txt+='\n\n今週'+weekEx+'回目の運動！いいペースです👏';
+    return{text:txt,record:{type:'exercise',value:msg}};
+  }
+
+  // === 食事記録 ===
+  if(m.indexOf('食べ')>=0||m.indexOf('ご飯')>=0||m.indexOf('ランチ')>=0||m.indexOf('朝食')>=0||m.indexOf('夕食')>=0||m.indexOf('昼食')>=0){
+    DataStore.addRecord({type:'meal',value:msg});
+    var txt='🍽️ 食事記録しました！\n\n';
+    // 食事内容に応じたコメント
+    if(m.indexOf('プロテイン')>=0||m.indexOf('鶏')>=0||m.indexOf('ささみ')>=0||m.indexOf('サラダチキン')>=0){
+      txt+=pick(['タンパク質しっかり摂れてますね！筋肉の維持・増強に効果的です💪','高タンパクな食事選び、さすがです！トレーニングとの相乗効果が期待できます。']);
+    } else if(m.indexOf('ラーメン')>=0||m.indexOf('カレー')>=0||m.indexOf('ピザ')>=0||m.indexOf('揚げ')>=0){
+      txt+=pick([
+        '好きなものを食べるのも大事！ストレスを溜めないことがダイエット継続のコツです。次の食事で少し調整すれば大丈夫ですよ👍',
+        'たまにはご褒美も必要です！一食で体重は変わりません。大事なのは週単位のバランスです。'
+      ]);
+    } else if(m.indexOf('サラダ')>=0||m.indexOf('野菜')>=0){
+      txt+=pick(['野菜たっぷりでいいですね！ビタミン・ミネラル・食物繊維は代謝アップに欠かせません🥗','食物繊維は満腹感を持続させてくれます。できればタンパク質も一緒に摂ると栄養バランス◎']);
+    } else {
+      txt+=pick([
+        '食事の記録を続けることで、自分の食習慣のパターンが見えてきます。この習慣がダイエット成功の鍵ですよ🔑',
+        '記録ありがとうございます！'+p.name+'さんが何を食べてるか把握することが、改善の第一歩です📝'
+      ]);
+    }
+    return{text:txt,record:{type:'meal',value:msg}};
+  }
+
+  // === 進捗確認 ===
+  if(m.indexOf('進捗')>=0||m.indexOf('目標')>=0||m.indexOf('どのくらい')>=0||m.indexOf('成果')>=0){
+    var total=(p.startWeight-lat).toFixed(1),remain=(lat-p.targetWeight).toFixed(1);
+    var pg=Math.min(100,Math.max(0,((p.startWeight-lat)/(p.startWeight-p.targetWeight)*100))).toFixed(0);
+    var ws=DataStore.getWeightHistory(),weekChange=0;
+    if(ws.length>=2){var recent=ws.slice(-7);weekChange=(recent[0].value-recent[recent.length-1].value).toFixed(1)}
+    var txt='📊 '+p.name+'さんの進捗レポート\n\n';
+    txt+='🏁 開始: '+p.startWeight+'kg → 現在: '+lat+'kg → 目標: '+p.targetWeight+'kg\n';
+    txt+='📉 トータル: -'+total+'kg（達成率 '+pg+'%）\n';
+    txt+='📅 直近7日間: '+(weekChange>0?'-':weekChange<0?'+':'')+Math.abs(weekChange)+'kg\n';
+    txt+='🔥 記録継続: '+streak+'日連続\n';
+    txt+='🏋️ 今週の運動: '+weekEx+'回\n\n';
+    if(parseFloat(pg)>=80)txt+=pick(['ゴールが見えてきました！最後まで気を抜かず、でも焦らず。'+p.name+'さんなら必ず達成できます🏆','あと少し！ここからが踏ん張りどころです。体が最後の脂肪を手放すには少し時間がかかりますが、確実に近づいてます💪']);
+    else if(parseFloat(pg)>=50)txt+=pick(['折り返し地点を超えましたね！ここまで来れたのは'+p.name+'さんの積み重ねの結果です。後半も一緒に頑張りましょう🤝','いいペースです！この調子で週0.5kg減を目指していきましょう。急がず、でも止まらず。']);
+    else txt+=pick(['まだ序盤ですが、行動を起こしている時点で大きな一歩です！体は2-3週間で変化に慣れ始めるので、ここからが本番ですよ🚀','コツコツの積み重ねが大事な時期です。今の努力は必ず2-3週間後に数字として現れます。信じて続けていきましょう！']);
+    return{text:txt};
+  }
+
+  // === モチベーション ===
+  if(m.indexOf('つらい')>=0||m.indexOf('モチベ')>=0||m.indexOf('無理')>=0||m.indexOf('しんどい')>=0||m.indexOf('やめたい')>=0||m.indexOf('続かない')>=0||m.indexOf('挫折')>=0){
+    var total=(p.startWeight-lat).toFixed(1);
+    var txt=pick([
+      '💚 '+p.name+'さん、正直に気持ちを共有してくれてありがとうございます。\n\nしんどい時もあって当然です。大事なのは「完璧にやること」じゃなくて「やめないこと」。\n\n今日しんどかったら、体重を測るだけでもOK。散歩10分だけでもOK。プロテインだけ飲むのでもOK。\n\nハードルを下げて、できることを1つだけやりましょう。\n\n'+p.startWeight+'kgから'+lat+'kgまで-'+total+'kg。この事実は消えません。'+p.name+'さんはもう変わり始めてます💪',
+      '💚 辛い時こそ、ここまでの自分を認めてあげてください。\n\n-'+total+'kgの減量。これは'+p.name+'さんが毎日少しずつ努力してきた証です。\n\n100%じゃなくていい。70%でもいい。30%でもいい。0%にならなければ、必ず目標に近づきます。\n\n今日は無理しないで。明日また一歩踏み出しましょう🌱',
+      '💚 お気持ち、わかります。ダイエットは長い旅ですもんね。\n\nプロのアスリートでも調子の波はあります。大切なのは「下がった時にどう対処するか」。\n\n提案: 今日は好きなもの食べて、早く寝て、明日リフレッシュしてスタートしませんか？\n\n一日休んでも-'+total+'kgの成果はリセットされません。'+p.name+'さんのペースでいきましょう✨'
+    ]);
+    return{text:txt};
+  }
+
+  // === 水分 ===
+  if(m.indexOf('水')>=0||m.indexOf('飲み物')>=0||m.indexOf('コーヒー')>=0){
+    return{text:'💧 水分補給は代謝に直結します！\n\n目安は体重×30ml、'+p.name+'さんなら1日約'+Math.round(lat*30/100)*100+'ml。\n\nコツ:\n・起床時にコップ1杯\n・食事前にコップ1杯（食べ過ぎ防止にも）\n・運動前後にコップ1-2杯\n・寝る前にコップ半分\n\nコーヒーはブラックなら1日3杯程度OK。カフェインは脂肪燃焼を助けますが、15時以降は睡眠に影響するので控えめに☕'};
+  }
+
+  // === 睡眠 ===
+  if(m.indexOf('睡眠')>=0||m.indexOf('眠')>=0||m.indexOf('寝')>=0||m.indexOf('不眠')>=0){
+    return{text:'😴 睡眠はダイエットの隠れた最重要ファクターです！\n\n睡眠不足（6時間以下）だと:\n・食欲増進ホルモン（グレリン）が15%増加\n・満腹ホルモン（レプチン）が15%減少\n・結果、翌日の食欲が暴走しやすい\n\n理想は7-8時間。質を上げるコツ:\n・寝る1時間前はスマホ控える\n・寝室は暗く涼しく\n・毎日同じ時間に寝る\n・夕食は就寝3時間前までに\n\n良い睡眠 = 良い減量です🌙'};
+  }
+
+  // === 間食・お菓子 ===
+  if(m.indexOf('お菓子')>=0||m.indexOf('甘い')>=0||m.indexOf('チョコ')>=0||m.indexOf('アイス')>=0||m.indexOf('スイーツ')>=0){
+    var s=pick(Recipes.snacks);
+    return{text:'🍫 甘いものが食べたくなるのは自然なこと！完全に我慢する必要はありません。\n\nコツは「置き換え」です:\n\nおすすめ間食:\n・'+Recipes.snacks.map(function(x){return x.name+'（'+x.cal+'kcal）'}).join('\n・')+'\n\n💡 どうしてもお菓子が食べたい時は:\n・量を決めてお皿に出す\n・15時前に食べる（夜は避ける）\n・運動した日のご褒美にする\n\n「食べちゃダメ」より「上手に食べる」のがダイエット成功の秘訣です😊'};
+  }
+
+  // === デフォルト ===
+  var timeGreet=h<11?'午前中':'午後';
+  var tips=[
+    '今日の体重は測りましたか？毎日同じ時間に測ると変化が見えやすいですよ⚖️',
+    '水はこまめに飲んでますか？代謝アップの基本です💧',
+    '筋トレタブで今日のトレーニングを記録してみませんか？🏋️',
+    'お昼何食べようか迷ったら「おすすめ」と聞いてください🍽️',
+    '「進捗」と送ると、ここまでの成果をまとめてお見せしますよ📊'
+  ];
+  return{text:''+p.name+'さん、'+timeGreet+'もお疲れ様です！\n\n'+pick(tips)+'\n\n何でも相談してくださいね💚\n体重記録・食事相談・レシピ・モチベ相談なんでもOKです。'}
+}
+
+// ====== UI ======
+var isRecording=false,recognition=null,calendarMonth=new Date(),restInterval=null,restSec=0,isSending=false;
+function getTimeStr(){var n=new Date();return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')}
+function stripMd(s){return s.replace(/\*\*(.+?)\*\*/g,'$1').replace(/\*(.+?)\*/g,'$1').replace(/__(.+?)__/g,'$1').replace(/_(.+?)_/g,'$1').replace(/^#{1,6}\s+/gm,'').replace(/```[\s\S]*?```/g,function(m){return m.replace(/```\w*\n?/g,'').replace(/```/g,'')}).replace(/`(.+?)`/g,'$1')}
+function addMessage(role,text,img,rec){var a=document.getElementById('chatArea'),r=document.createElement('div');r.className='message-row '+role;var displayText=role==='coach'?stripMd(text):text;var h='';if(role==='coach')h+='<div class="msg-avatar">🌿</div>';h+='<div class="bubble '+role+'-bubble">';if(img)h+='<img src="'+img+'">';h+='<div>'+displayText+'</div>';if(rec){h+='<div class="record-card"><div class="record-title">✅ 記録完了</div><div class="record-item"><span>'+(rec.type==='weight'?'⚖️':'🏃')+'</span><span>'+(typeof rec.value==='number'?rec.value+'kg':rec.value)+'</span></div></div>'}h+='<div class="time">'+getTimeStr()+'</div></div>';r.innerHTML=h;a.appendChild(r);a.scrollTop=a.scrollHeight}
+function showTyping(){var a=document.getElementById('chatArea'),e=document.createElement('div');e.className='message-row coach';e.id='typingIndicator';e.innerHTML='<div class="msg-avatar">🌿</div><div class="bubble coach-bubble"><div class="typing"><span></span><span></span><span></span></div></div>';a.appendChild(e);a.scrollTop=a.scrollHeight}
+function hideTyping(){var e=document.getElementById('typingIndicator');if(e)e.remove()}
+function stopVoiceIfActive(){if(isRecording&&recognition){isRecording=false;try{recognition.abort()}catch(e){}recognition=null;document.getElementById('voiceBtn').className='action-btn';document.getElementById('voiceBtn').textContent='🎤'}}
+function clearInput(){var i=document.getElementById('textInput');i.value='';i.textContent='';i.innerHTML='';i.style.height='';setTimeout(function(){var j=document.getElementById('textInput');j.value='';j.textContent='';j.innerHTML=''},100)}
+function sendMessage(t){isSending=true;var i=document.getElementById('textInput'),msg=t||i.value.trim();if(!msg){isSending=false;return}stopVoiceIfActive();clearInput();setTimeout(function(){isSending=false},200);addMessage('user',msg);showTyping();
+  if(getApiKey()){
+    callGeminiAPI(msg,function(text,rec){hideTyping();addMessage('coach',text,null,rec)});
+  } else {
+    setTimeout(function(){hideTyping();var r=getAIResponse(msg);addMessage('coach',r.text,null,r.record)},800+Math.random()*1200);
+  }
+}
+function quickSend(m){sendMessage(m)}
+function setInput(t){var e=document.getElementById('textInput');e.value=t;e.focus()}
+function switchQA(mode,btn){document.querySelectorAll('.qa-tab').forEach(function(t){t.classList.remove('active')});btn.classList.add('active');document.getElementById('qaRecord').className='qa-panel'+(mode==='record'?'':' hidden');document.getElementById('qaConsult').className='qa-panel'+(mode==='consult'?'':' hidden')}
+function handleKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}}
+function handlePhoto(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){addMessage('user','写真送ります',ev.target.result);showTyping();setTimeout(function(){hideTyping();addMessage('coach','📷 写真受け取りました！\n体重の数値を教えてください。例:「体重 78.5kg」')},1000)};r.readAsDataURL(f);e.target.value=''}
+function toggleVoice(){
+  if(!('webkitSpeechRecognition' in window)&&!('SpeechRecognition' in window)){alert('音声入力はChromeで利用できます');return}
+  var b=document.getElementById('voiceBtn'),inp=document.getElementById('textInput');
+  if(isRecording){recognition.stop();isRecording=false;b.className='action-btn';b.textContent='🎤';inp.focus();return}
+  var S=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new S();
+  recognition.lang='ja-JP';
+  recognition.continuous=true;
+  recognition.interimResults=true;
+  var finalText='';
+  recognition.onresult=function(e){
+    if(!isRecording||isSending)return;
+    var interim='',final='';
+    for(var i=0;i<e.results.length;i++){
+      if(e.results[i].isFinal){final+=e.results[i][0].transcript}
+      else{interim+=e.results[i][0].transcript}
+    }
+    finalText=final;
+    var el=document.getElementById('textInput');
+    el.value=final+interim;
+    el.style.height='auto';el.style.height=el.scrollHeight+'px';
+  };
+  recognition.onerror=function(e){
+    if(e.error!=='no-speech'){isRecording=false;b.className='action-btn';b.textContent='🎤'}
+  };
+  recognition.onend=function(){
+    // continuous=trueでもブラウザが勝手に止めることがあるので自動再開
+    if(isRecording){try{recognition.start()}catch(e){isRecording=false;b.className='action-btn';b.textContent='🎤'}}
+  };
+  recognition.start();isRecording=true;b.className='action-btn recording';b.textContent='⏺️';
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});
+  document.querySelector('.tab[data-tab="'+tab+'"]').classList.add('active');
+  // Hide all views
+  ['chatView','trainingView','bodyView','calendarView','statsView','historyView'].forEach(function(id){document.getElementById(id).style.display='none'});
+  document.getElementById('quickActions').style.display='none';
+  document.querySelector('.input-area').style.display='none';
+
+  if(tab==='chat'){
+    document.getElementById('chatView').style.display='flex';
+    document.getElementById('quickActions').style.display='flex';
+    document.querySelector('.input-area').style.display='flex';
+  } else if(tab==='training'){
+    document.getElementById('trainingView').style.display='flex';
+    renderTraining();
+  } else if(tab==='body'){
+    document.getElementById('bodyView').style.display='flex';
+    renderBodyComp();
+  } else if(tab==='calendar'){
+    document.getElementById('calendarView').style.display='flex';
+    renderCalendar();
+  } else if(tab==='stats'){
+    document.getElementById('statsView').style.display='flex';
+    renderStats();
+  } else {
+    document.getElementById('historyView').style.display='flex';
+    renderHistory();
+  }
+}
+
+// ====== Training UI ======
+function formatTrainingDate(ds){
+  var d=new Date(ds),today=new Date().toISOString().split('T')[0];
+  var days=['日','月','火','水','木','金','土'];
+  var label=(d.getMonth()+1)+'/'+d.getDate()+'（'+days[d.getDay()]+'）';
+  if(ds===today)label+=' 今日';
+  var yd=new Date();yd.setDate(yd.getDate()-1);
+  if(ds===yd.toISOString().split('T')[0])label+=' 昨日';
+  return label;
+}
+function changeTrainingDate(offset){
+  var d=new Date(trainingDate);d.setDate(d.getDate()+offset);
+  trainingDate=d.toISOString().split('T')[0];
+  currentSession=null;
+  renderTraining();
+}
+function goTrainingToday(){
+  trainingDate=new Date().toISOString().split('T')[0];
+  currentSession=null;
+  renderTraining();
+}
+function onTrainingDatePick(val){
+  if(val){trainingDate=val;currentSession=null;renderTraining()}
+}
+function renderTraining(){
+  var s=ensureSession();
+  var today=new Date().toISOString().split('T')[0];
+  var isToday=(trainingDate===today);
+  // Date nav
+  document.getElementById('trDateNav').innerHTML=
+    '<button onclick="changeTrainingDate(-1)">◀</button>'+
+    '<div class="tr-date-label"><input type="date" value="'+trainingDate+'" onchange="onTrainingDatePick(this.value)" style="cursor:pointer"></div>'+
+    '<button onclick="changeTrainingDate(1)">▶</button>'+
+    (!isToday?'<button class="tr-today-btn" onclick="goTrainingToday()">今日</button>':'');
+
+  var tEx=s.exercises.length,tSets=0,tReps=0,tLoad=0;
+  s.exercises.forEach(function(ex){ex.sets.forEach(function(st){tSets++;tReps+=st.reps||0;tLoad+=(st.weight||0)*(st.reps||0)})});
+  document.getElementById('trSummaryBar').innerHTML=
+    '<div class="tr-summary-item"><div class="tr-label">種目数</div><div class="tr-val">'+tEx+'</div></div>'+
+    '<div class="tr-summary-item"><div class="tr-label">セット数</div><div class="tr-val">'+tSets+'</div></div>'+
+    '<div class="tr-summary-item"><div class="tr-label">レップ数</div><div class="tr-val">'+tReps+'</div></div>'+
+    '<div class="tr-summary-item"><div class="tr-label">総負荷量</div><div class="tr-val">'+tLoad.toLocaleString()+'</div></div>';
+
+  var html='';
+  if(!s.exercises.length){
+    html='<div class="tr-empty"><div class="tr-empty-icon">🏋️</div><div class="tr-empty-text">'+formatTrainingDate(trainingDate)+'<br>「＋ 種目を追加」から<br>トレーニングを始めましょう！</div></div>';
+  }
+  s.exercises.forEach(function(ex,ei){
+    html+='<div class="tr-exercise-card"><div class="tr-exercise-header"><span>'+ex.name+'</span><button class="tr-remove" onclick="removeExercise('+ei+')">✕</button></div>';
+    html+='<table class="tr-set-table"><tr><th>Set</th><th>重さ</th><th>回数</th><th>RM</th><th></th></tr>';
+    ex.sets.forEach(function(st,si){
+      var rm=st.weight>0&&st.reps>0?calcRM(st.weight,st.reps)+'kg':'-';
+      html+='<tr><td class="tr-set-num">'+(si+1)+'</td>'+
+        '<td><input class="tr-set-input" type="number" step="0.5" value="'+(st.weight||'')+'" placeholder="kg" onchange="updateSet('+ei+','+si+',\'weight\',this.value)"></td>'+
+        '<td><input class="tr-set-input" type="number" value="'+(st.reps||'')+'" placeholder="回" onchange="updateSet('+ei+','+si+',\'reps\',this.value)"></td>'+
+        '<td class="tr-rm">'+rm+'</td>'+
+        '<td><button class="tr-delete-set" onclick="deleteSet('+ei+','+si+')">🗑</button></td></tr>';
+    });
+    html+='</table><button class="tr-add-set" onclick="addSet('+ei+')">＋</button></div>';
+  });
+  document.getElementById('trContent').innerHTML=html;
+}
+function addExerciseToSession(n,bp){ensureSession();currentSession.exercises.push({name:n,bodyPart:bp,sets:[{weight:0,reps:0},{weight:0,reps:0},{weight:0,reps:0}]});saveSession();renderTraining();closeExercisePicker()}
+function removeExercise(ei){ensureSession();currentSession.exercises.splice(ei,1);saveSession();renderTraining()}
+function addSet(ei){ensureSession();var prev=currentSession.exercises[ei].sets;var last=prev.length?prev[prev.length-1]:{weight:0,reps:0};currentSession.exercises[ei].sets.push({weight:last.weight,reps:last.reps});saveSession();renderTraining()}
+function deleteSet(ei,si){ensureSession();if(currentSession.exercises[ei].sets.length>1){currentSession.exercises[ei].sets.splice(si,1);saveSession();renderTraining()}}
+function updateSet(ei,si,f,v){ensureSession();currentSession.exercises[ei].sets[si][f]=parseFloat(v)||0;saveSession();renderTraining()}
+function openExercisePicker(){
+  var exDB=DataStore.get('exercises'),html='';
+  Object.keys(exDB).forEach(function(bp){
+    var ld=DataStore.getLastTrainingDate(bp),ago='';
+    if(ld){var d=Math.floor((new Date()-new Date(ld))/(86400000));ago=d===0?'今日':d+'日前'}
+    html+='<div class="picker-group-header"><span>'+bp+'</span><span class="last-time">'+(ago||'未記録')+'</span></div>';
+    exDB[bp].forEach(function(n){html+='<div class="picker-item" onclick="addExerciseToSession(\''+n.replace(/'/g,"\\'")+'\',\''+bp+'\')">'+n+'</div>'});
+    html+='<div class="picker-add-item" onclick="promptNewExercise(\''+bp+'\')">＋ 種目を追加</div>';
+  });
+  document.getElementById('pickerBody').innerHTML=html;
+  document.getElementById('exercisePicker').classList.remove('hidden');
+}
+function closeExercisePicker(){document.getElementById('exercisePicker').classList.add('hidden')}
+function promptNewExercise(bp){var n=prompt(bp+'の新しい種目名:');if(n&&n.trim()){DataStore.addExercise(bp,n.trim());openExercisePicker()}}
+
+// ====== Rest Timer ======
+function startRest(sec){restSec=sec;document.getElementById('restOverlay').classList.remove('hidden');updateRestDisplay();restInterval=setInterval(function(){restSec--;updateRestDisplay();if(restSec<=0)stopRest()},1000)}
+function stopRest(){clearInterval(restInterval);document.getElementById('restOverlay').classList.add('hidden')}
+function extendRest(sec){restSec+=sec;updateRestDisplay()}
+function updateRestDisplay(){document.getElementById('restTimer').textContent=restSec}
+
+// ====== Body Comp ======
+function renderBodyComp(){
+  var pr=DataStore.get('profile'),lat=DataStore.getLatestBodyComp(),today=new Date().toISOString().split('T')[0],lh='';
+  if(lat){var bc=calcBodyComp(lat.value,pr.height,lat.bodyFat||null,lat.musclePct||null);
+    lh='<div class="stat-card"><h3>最新の体組成 ('+lat.date+')</h3><div style="display:flex;align-items:baseline;gap:4px;margin-bottom:8px"><span class="stat-value">'+lat.value+'</span><span class="stat-unit">kg</span></div><div class="body-comp-grid">'+
+    '<div class="bc-item"><div class="bc-label">BMI</div><div class="bc-val">'+bc.bmi+'</div></div>'+
+    '<div class="bc-item"><div class="bc-label">体脂肪率</div><div class="bc-val">'+(lat.bodyFat||'-')+'<span class="bc-unit">%</span></div></div>'+
+    '<div class="bc-item"><div class="bc-label">体脂肪量</div><div class="bc-val">'+bc.fatMass+'<span class="bc-unit">kg</span></div></div>'+
+    '<div class="bc-item"><div class="bc-label">除脂肪体重</div><div class="bc-val">'+bc.leanMass+'<span class="bc-unit">kg</span></div></div>'+
+    '<div class="bc-item"><div class="bc-label">筋肉量率</div><div class="bc-val">'+(lat.musclePct||'-')+'<span class="bc-unit">%</span></div></div>'+
+    '<div class="bc-item"><div class="bc-label">筋重量</div><div class="bc-val">'+bc.muscleMass+'<span class="bc-unit">kg</span></div></div></div></div>'}
+  document.getElementById('bodyContent').innerHTML=lh+
+    '<div class="bc-form"><h3>⚖️ 体組成を記録する</h3>'+
+    '<div class="bc-date-row"><label>日付</label><input type="date" id="bcDate" value="'+today+'"></div>'+
+    '<div class="bc-input-row"><label>体重 *</label><input type="number" step="0.1" id="bcWeight" placeholder="78.5" oninput="previewBodyComp()"><span class="unit">kg</span></div>'+
+    '<div class="bc-input-row"><label>体脂肪率</label><input type="number" step="0.1" id="bcFat" placeholder="22.0" oninput="previewBodyComp()"><span class="unit">%</span></div>'+
+    '<div class="bc-input-row"><label>筋肉量率</label><input type="number" step="0.1" id="bcMuscle" placeholder="35.0" oninput="previewBodyComp()"><span class="unit">%</span></div>'+
+    '<div class="bc-result" id="bcPreview" style="display:none"><h4>自動計算結果</h4><div class="bc-result-grid" id="bcPreviewGrid"></div></div>'+
+    '<button class="bc-save-btn" id="bcSaveBtn" onclick="saveBodyComp()" disabled>記録する</button></div>';
+}
+function previewBodyComp(){
+  var w=parseFloat(document.getElementById('bcWeight').value);
+  if(!w||w<=0){document.getElementById('bcPreview').style.display='none';document.getElementById('bcSaveBtn').disabled=true;return}
+  document.getElementById('bcSaveBtn').disabled=false;
+  var f=document.getElementById('bcFat').value?parseFloat(document.getElementById('bcFat').value):null;
+  var m=document.getElementById('bcMuscle').value?parseFloat(document.getElementById('bcMuscle').value):null;
+  var bc=calcBodyComp(w,DataStore.get('profile').height,f,m);
+  document.getElementById('bcPreview').style.display='block';
+  document.getElementById('bcPreviewGrid').innerHTML='<div class="bc-result-item">BMI: <span>'+bc.bmi+'</span></div><div class="bc-result-item">体脂肪量: <span>'+bc.fatMass+' kg</span></div><div class="bc-result-item">除脂肪体重: <span>'+bc.leanMass+' kg</span></div><div class="bc-result-item">筋重量: <span>'+bc.muscleMass+' kg</span></div>';
+}
+function saveBodyComp(){var d=document.getElementById('bcDate').value,w=parseFloat(document.getElementById('bcWeight').value);if(!w||!d)return;DataStore.addBodyComp(d,w,document.getElementById('bcFat').value||null,document.getElementById('bcMuscle').value||null);var b=document.getElementById('bcSaveBtn');b.textContent='✅ 記録しました！';b.style.background='#66BB6A';setTimeout(function(){b.textContent='記録する';b.style.background='';renderBodyComp()},1500)}
+
+// ====== Calendar ======
+function renderCalendar(){
+  var y=calendarMonth.getFullYear(),mo=calendarMonth.getMonth(),today=new Date().toISOString().split('T')[0],rd=DataStore.getRecordDates();
+  var fd=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate(),dpm=new Date(y,mo,0).getDate();
+  var mn=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  var h='<div class="calendar-container"><div class="cal-header"><button class="cal-nav" onclick="changeMonth(-1)">◀</button><h3>'+y+'年 '+mn[mo]+'</h3><button class="cal-nav" onclick="changeMonth(1)">▶</button></div><div class="cal-weekdays"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div><div class="cal-days">';
+  for(var i=fd-1;i>=0;i--)h+='<div class="cal-day other-month">'+(dpm-i)+'</div>';
+  for(var d=1;d<=dim;d++){var ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');var types=rd[ds]||[];
+    h+='<div class="cal-day'+(ds===today?' today':'')+'">'+d;
+    if(types.length){h+='<div class="cal-dots">';if(types.indexOf('weight')>=0)h+='<div class="cal-dot weight"></div>';if(types.indexOf('training')>=0)h+='<div class="cal-dot training"></div>';if(types.indexOf('exercise')>=0)h+='<div class="cal-dot exercise"></div>';if(types.indexOf('meal')>=0)h+='<div class="cal-dot meal"></div>';h+='</div>'}h+='</div>'}
+  var tc=fd+dim;var rem=tc%7===0?0:7-(tc%7);for(var j=1;j<=rem;j++)h+='<div class="cal-day other-month">'+j+'</div>';
+  h+='</div><div class="cal-legend"><div class="cal-legend-item"><div class="cal-legend-dot" style="background:#2196F3"></div>体重</div><div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--primary-dark)"></div>筋トレ</div><div class="cal-legend-item"><div class="cal-legend-dot" style="background:#FF9800"></div>有酸素</div><div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--primary-light)"></div>食事</div></div></div>';
+  var mr=DataStore.get('records').filter(function(r){return r.date&&r.date.startsWith(y+'-'+String(mo+1).padStart(2,'0'))});
+  var wD=0,eD=0,mD=0,cd={w:{},e:{},m:{}};mr.forEach(function(r){if(r.type==='weight'&&!cd.w[r.date]){wD++;cd.w[r.date]=1}if(r.type==='exercise'&&!cd.e[r.date]){eD++;cd.e[r.date]=1}if(r.type==='meal'&&!cd.m[r.date]){mD++;cd.m[r.date]=1}});
+  var tLogs=DataStore.get('trainingLog').filter(function(l){return l.date.startsWith(y+'-'+String(mo+1).padStart(2,'0'))});
+  h+='<div class="stat-card"><h3>'+mn[mo]+'のサマリー</h3><div style="display:flex;gap:8px;margin-top:8px">'+
+    '<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:700;color:#2196F3">'+wD+'</div><div style="font-size:10px;color:var(--text-light)">体重測定</div></div>'+
+    '<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:700;color:var(--primary-dark)">'+tLogs.length+'</div><div style="font-size:10px;color:var(--text-light)">筋トレ</div></div>'+
+    '<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:700;color:#FF9800">'+eD+'</div><div style="font-size:10px;color:var(--text-light)">有酸素</div></div>'+
+    '<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:700;color:var(--primary)">'+mD+'</div><div style="font-size:10px;color:var(--text-light)">食事</div></div></div></div>';
+  document.getElementById('calendarContent').innerHTML=h;
+}
+function changeMonth(d){calendarMonth.setMonth(calendarMonth.getMonth()+d);renderCalendar()}
+
+// ====== Stats ======
+function renderStats(){
+  var pr=DataStore.get('profile'),ws=DataStore.getWeightHistory(),lat=DataStore.getLatestWeight();
+  var prev=ws.length>=2?ws[ws.length-2].value:lat,dc=(lat-prev).toFixed(1),tl=(pr.startWeight-lat).toFixed(1);
+  var prog=Math.min(100,Math.max(0,((pr.startWeight-lat)/(pr.startWeight-pr.targetWeight)*100))).toFixed(0);
+  var lbc=DataStore.getLatestBodyComp(),bcs='';
+  if(lbc){var bc=calcBodyComp(lbc.value,pr.height,lbc.bodyFat,lbc.musclePct);bcs='<div class="stat-card"><h3>体組成 ('+lbc.date+')</h3><div class="body-comp-grid"><div class="bc-item"><div class="bc-label">BMI</div><div class="bc-val">'+bc.bmi+'</div></div><div class="bc-item"><div class="bc-label">体脂肪量</div><div class="bc-val">'+bc.fatMass+'<span class="bc-unit">kg</span></div></div><div class="bc-item"><div class="bc-label">除脂肪体重</div><div class="bc-val">'+bc.leanMass+'<span class="bc-unit">kg</span></div></div><div class="bc-item"><div class="bc-label">筋重量</div><div class="bc-val">'+bc.muscleMass+'<span class="bc-unit">kg</span></div></div></div></div>'}
+  var cW=400,cH=200,pL=45,pR=15,pT=15,pB=30,plW=cW-pL-pR,plH=cH-pT-pB;
+  var minW=Math.floor(pr.targetWeight-2),maxW=Math.ceil(pr.startWeight+1),rng=maxW-minW;
+  var pts=ws.map(function(w,i){return{x:pL+(i/(Math.max(ws.length-1,1)))*plW,y:pT+((maxW-w.value)/rng)*plH,date:w.date,value:w.value}});
+  var gY=pT+((maxW-pr.targetWeight)/rng)*plH;
+  var pathD=pts.map(function(p,i){return(i===0?'M':'L')+p.x.toFixed(1)+','+p.y.toFixed(1)}).join(' ');
+  var areaD=pathD+' L'+pts[pts.length-1].x.toFixed(1)+','+(pT+plH)+' L'+pts[0].x.toFixed(1)+','+(pT+plH)+' Z';
+  var yL='',xL='',dots='';
+  for(var v=minW;v<=maxW;v+=2){var yy=pT+((maxW-v)/rng)*plH;yL+='<text x="'+(pL-5)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="#999">'+v+'</text><line x1="'+pL+'" y1="'+yy+'" x2="'+(cW-pR)+'" y2="'+yy+'" stroke="#eee"/>'}
+  pts.forEach(function(p){var d=new Date(p.date);xL+='<text x="'+p.x.toFixed(1)+'" y="'+(cH-5)+'" text-anchor="middle" font-size="10" fill="#999">'+(d.getMonth()+1)+'/'+d.getDate()+'</text>';dots+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="4" fill="#4CAF50"/>'});
+  var svg='<svg viewBox="0 0 '+cW+' '+cH+'" class="chart-svg">'+yL+xL+'<line x1="'+pL+'" y1="'+gY.toFixed(1)+'" x2="'+(cW-pR)+'" y2="'+gY.toFixed(1)+'" stroke="#FF9800" stroke-dasharray="5,5" stroke-width="1.5"/><text x="'+(cW-pR)+'" y="'+(gY-5)+'" text-anchor="end" font-size="10" fill="#FF9800">目標'+pr.targetWeight+'kg</text><path d="'+areaD+'" fill="rgba(76,175,80,0.1)"/><path d="'+pathD+'" fill="none" stroke="#4CAF50" stroke-width="2.5"/>'+dots+'</svg>';
+  document.getElementById('statsContent').innerHTML=
+    '<div class="stat-card"><h3>現在の体重</h3><div><span class="stat-value">'+lat+'</span><span class="stat-unit">kg</span></div><div class="stat-change '+(dc>0?'positive':'negative')+'">前日比: '+(dc>0?'+':'')+dc+'kg</div></div>'+
+    '<div class="stat-card"><h3>目標達成率</h3><div><span class="stat-value">'+prog+'</span><span class="stat-unit">%</span></div><div style="font-size:12px;color:var(--text-light);margin-top:4px">'+pr.startWeight+'kg→'+lat+'kg→目標 '+pr.targetWeight+'kg（あと'+(lat-pr.targetWeight).toFixed(1)+'kg）</div><div class="goal-bar"><div class="goal-fill" style="width:'+prog+'%"></div></div></div>'+
+    bcs+'<div class="stat-card"><h3>トータル減量</h3><div><span class="stat-value" style="color:#f44336">-'+tl+'</span><span class="stat-unit">kg</span></div></div>'+
+    '<div class="chart-container"><h3>📈 体重推移グラフ</h3>'+svg+'</div>';
+}
+
+// ====== History ======
+function renderHistory(){
+  var recs=DataStore.get('records').slice().sort(function(a,b){return b.date.localeCompare(a.date)});
+  var grouped={};recs.forEach(function(r){if(!grouped[r.date])grouped[r.date]=[];grouped[r.date].push(r)});
+  DataStore.get('trainingLog').forEach(function(t){if(!grouped[t.date])grouped[t.date]=[];grouped[t.date].push({date:t.date,type:'training',value:t})});
+  var icons={weight:'⚖️',exercise:'🏃',meal:'🍽️',wake:'☀️',training:'🏋️'},labels={weight:'体重',exercise:'運動',meal:'食事',wake:'起床',training:'筋トレ'};
+  var days=['日','月','火','水','木','金','土'],pr=DataStore.get('profile'),html='';
+  Object.keys(grouped).sort().reverse().forEach(function(date){
+    var d=new Date(date);html+='<div class="records-list"><h3>'+(d.getMonth()+1)+'月'+d.getDate()+'日（'+days[d.getDay()]+'）</h3>';
+    grouped[date].forEach(function(r){
+      if(r.type==='training'){var t=r.value,ts=0,tr=0,tl=0;t.exercises.forEach(function(ex){ex.sets.forEach(function(s){ts++;tr+=s.reps||0;tl+=(s.weight||0)*(s.reps||0)})});
+        html+='<div class="record-entry"><div class="record-icon">🏋️</div><div class="record-detail"><div class="label">筋トレ ('+t.exercises.length+'種目/'+ts+'セット)</div><div class="value" style="font-size:13px">'+t.exercises.map(function(e){return e.name}).join('、')+'</div><div class="bc-detail">総負荷量: '+tl.toLocaleString()+'kg</div></div></div>';
+      } else {
+        var vs=r.type==='weight'?r.value+' kg':r.value,bcD='';
+        if(r.type==='weight'&&(r.bodyFat||r.musclePct)){var bc=calcBodyComp(r.value,pr.height,r.bodyFat||null,r.musclePct||null);var parts=['BMI:'+bc.bmi];if(r.bodyFat)parts.push('脂肪:'+r.bodyFat+'%('+bc.fatMass+'kg)');if(r.musclePct)parts.push('筋肉:'+r.musclePct+'%('+bc.muscleMass+'kg)');bcD='<div class="bc-detail">'+parts.join(' / ')+'</div>'}
+        html+='<div class="record-entry"><div class="record-icon">'+icons[r.type]+'</div><div class="record-detail"><div class="label">'+labels[r.type]+'</div><div class="value">'+vs+'</div>'+bcD+'</div></div>';
+      }
+    });html+='</div>';
+  });
+  document.getElementById('historyContent').innerHTML=html;
+}
+
+// ====== Settings ======
+function toggleSettings(){var m=document.getElementById('settingsModal');if(m.classList.contains('hidden')){m.classList.remove('hidden');var p=DataStore.get('profile');document.getElementById('setName').value=p.name;document.getElementById('setHeight').value=p.height;document.getElementById('setTarget').value=p.targetWeight;document.getElementById('setStart').value=p.startWeight;document.getElementById('setApiKey').value=getApiKey()||''}else m.classList.add('hidden')}
+function saveSettings(){var p=DataStore.get('profile');p.name=document.getElementById('setName').value;p.height=Number(document.getElementById('setHeight').value);p.targetWeight=Number(document.getElementById('setTarget').value);p.startWeight=Number(document.getElementById('setStart').value);DataStore.set('profile',p);var ak=document.getElementById('setApiKey').value.trim();if(ak)localStorage.setItem('gemini_api_key',ak);else localStorage.removeItem('gemini_api_key');updateHeader();toggleSettings()}
+function getApiKey(){return localStorage.getItem('gemini_api_key')||''}
+function updateHeader(){var p=DataStore.get('profile');var mode=getApiKey()?'🤖 AI':'📴 オフライン';document.getElementById('headerGoal').textContent=p.name+'さん｜'+mode}
+
+// ====== Gemini AI Coach ======
+var chatHistory=[];
+function buildSystemPrompt(){
+  var p=DataStore.get('profile'),lat=DataStore.getLatestWeight(),lbc=DataStore.getLatestBodyComp();
+  var ws=DataStore.getWeightHistory(),streak=getDayStreak(),weekEx=getWeekExCount();
+  var recentWeights=ws.slice(-7).map(function(w){return w.date+': '+w.value+'kg'}).join(', ');
+  var todayRecs=DataStore.getTodayRecords();
+  var todayLog=todayRecs.map(function(r){return r.type+': '+r.value}).join(', ');
+  var tLog=DataStore.getTodayTraining();
+  var todayTraining='なし';
+  if(tLog&&tLog.exercises.length){todayTraining=tLog.exercises.map(function(e){var ts=0,tl=0;e.sets.forEach(function(s){ts++;tl+=(s.weight||0)*(s.reps||0)});return e.name+'('+ts+'セット/総負荷'+tl+'kg)'}).join('、')}
+  var total=(p.startWeight-lat).toFixed(1),remain=(lat-p.targetWeight).toFixed(1);
+  var prog=Math.min(100,Math.max(0,((p.startWeight-lat)/(p.startWeight-p.targetWeight)*100))).toFixed(0);
+
+  return 'あなたは「ダイエットコーチ」です。ユーザーの減量・ボディメイクを専属トレーナーとしてサポートします。\n\n'+
+  '## あなたの性格・話し方\n'+
+  '- 親しみやすく、でもプロフェッショナルな口調。「です・ます」調をベースに、たまにフランクに。\n'+
+  '- 具体的な数値と根拠に基づいたアドバイスを心がける。\n'+
+  '- 褒める時は具体的に。ダメ出しはせず、改善提案として伝える。\n'+
+  '- 短すぎず長すぎず、2-4文程度で簡潔に。必要なら箇条書きも使う。\n'+
+  '- 絵文字は1-2個程度で控えめに使う。\n\n'+
+  '## ユーザー情報\n'+
+  '- 名前: '+p.name+'\n'+
+  '- 身長: '+p.height+'cm\n'+
+  '- 開始時体重: '+p.startWeight+'kg → 現在: '+lat+'kg → 目標: '+p.targetWeight+'kg\n'+
+  '- トータル減量: -'+total+'kg（達成率'+prog+'%、残り'+remain+'kg）\n'+
+  (lbc?'- 最新体組成('+lbc.date+'): 体脂肪'+lbc.bodyFat+'%、筋肉量'+lbc.musclePct+'%\n':'')+
+  '- 直近7日間の体重: '+recentWeights+'\n'+
+  '- 記録継続日数: '+streak+'日\n'+
+  '- 今週の運動回数: '+weekEx+'回\n\n'+
+  '## 今日の記録\n'+
+  '- 日付: '+new Date().toISOString().split('T')[0]+'\n'+
+  '- 記録: '+(todayLog||'まだなし')+'\n'+
+  '- 筋トレ: '+todayTraining+'\n\n'+
+  '## 対応ルール\n'+
+  '- 体重報告 → 数値を分析し、トレンドと合わせてフィードバック。自動記録はアプリ側で行うのでAIは記録処理不要。\n'+
+  '- 食事報告/相談 → 栄養バランスの観点からコメント。高タンパク・適正カロリーを推奨。\n'+
+  '- 運動報告 → 具体的に褒め、回復やケアのアドバイスを添える。\n'+
+  '- モチベーション低下 → 寄り添い、これまでの成果を具体的に示し、ハードルを下げた提案をする。\n'+
+  '- 食事おすすめ → カロリーとタンパク質を明記した具体的なメニューを提案。\n'+
+  '- 一般的な質問 → ダイエット・筋トレ・栄養に関する知識を提供。\n'+
+  '- 返答は日本語で。';
+}
+
+function callGeminiAPI(userMsg,callback){
+  var apiKey=getApiKey();
+  if(!apiKey){var r=getAIResponse(userMsg);callback(r.text,r.record);return}
+
+  // 会話に記録処理を先に行う（パターンマッチで記録だけ先にする）
+  var rec=extractRecord(userMsg);
+
+  chatHistory.push({role:'user',parts:[{text:userMsg}]});
+  // 直近10件だけ送る（トークン節約）
+  var recentHistory=chatHistory.slice(-10);
+
+  var body={
+    system_instruction:{parts:[{text:buildSystemPrompt()}]},
+    contents:recentHistory,
+    generationConfig:{temperature:0.8,maxOutputTokens:1500}
+  };
+
+  fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+apiKey,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body)
+  })
+  .then(function(res){return res.json()})
+  .then(function(data){
+    var text='';
+    if(data.candidates&&data.candidates[0]&&data.candidates[0].content){
+      text=data.candidates[0].content.parts.map(function(p){return p.text||''}).join('');
+      chatHistory.push({role:'model',parts:[{text:text}]});
+    } else if(data.error){
+      text='⚠️ APIエラー: '+data.error.message+'\n\nオフラインモードで応答します。\n\n';
+      var r=getAIResponse(userMsg);text+=r.text;rec=rec||r.record;
+    } else {
+      text='⚠️ 予期しない応答形式です。オフラインモードで応答します。\n\n';
+      var r=getAIResponse(userMsg);text+=r.text;rec=rec||r.record;
+    }
+    callback(text,rec);
+  })
+  .catch(function(err){
+    var r=getAIResponse(userMsg);
+    callback('⚠️ 通信エラー。オフラインモードで応答します。\n\n'+r.text,rec||r.record);
+  });
+}
+
+// 体重など自動記録の抽出（API使用時もアプリ側で記録する）
+function extractRecord(msg){
+  var m=msg.toLowerCase(),p=DataStore.get('profile'),lat=DataStore.getLatestWeight(),h=new Date().getHours();
+  var nm=msg.match(/(\d+\.?\d*)\s*(?:kg|キロ)/);
+  if(nm&&(m.indexOf('体重')>=0||m.indexOf('kg')>=0||m.indexOf('キロ')>=0||m.indexOf('測')>=0)){
+    var w=parseFloat(nm[1]);DataStore.addRecord({type:'weight',value:w});return{type:'weight',value:w};
+  }
+  if(m.indexOf('起き')>=0||m.indexOf('おはよう')>=0){var wt=h+':'+String(new Date().getMinutes()).padStart(2,'0');DataStore.addRecord({type:'wake',value:wt});return{type:'wake',value:wt}}
+  if(m.indexOf('エアロバイク')>=0||m.indexOf('ウォーキング')>=0||m.indexOf('ランニング')>=0||m.indexOf('運動')>=0||m.indexOf('乗っ')>=0||m.indexOf('走')>=0||m.indexOf('泳')>=0){DataStore.addRecord({type:'exercise',value:msg});return{type:'exercise',value:msg}}
+  if(m.indexOf('食べ')>=0||m.indexOf('ご飯')>=0||m.indexOf('ランチ')>=0||m.indexOf('朝食')>=0||m.indexOf('夕食')>=0||m.indexOf('昼食')>=0){DataStore.addRecord({type:'meal',value:msg});return{type:'meal',value:msg}}
+  return null;
+}
+
+// ====== Init ======
+DataStore.init();updateHeader();
+var p0=DataStore.get('profile'),h0=new Date().getHours();
+var greeting=h0<11?'おはようございます':h0<17?'こんにちは':'こんばんは';
+addMessage('coach',greeting+'！'+p0.name+'さん 🌿\n\n最新の体重は'+DataStore.getLatestWeight()+'kgです。'+(getApiKey()?'AIコーチモードで':'オフラインモードで')+'サポートします！\n何でも話しかけてくださいね。');
+// PWA Service Worker登録
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('./sw.js').then(function(reg){
+      console.log('SW registered',reg.scope);
+    }).catch(function(err){
+      console.log('SW registration failed',err);
+    });
+  });
+}
+
+// PWAインストールバナー
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();
+  deferredPrompt=e;
+  showInstallBanner();
+});
+function showInstallBanner(){
+  if(document.getElementById('installBanner'))return;
+  var b=document.createElement('div');
+  b.id='installBanner';
+  b.style.cssText='position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#4CAF50;color:white;padding:10px 20px;border-radius:25px;box-shadow:0 4px 12px rgba(0,0,0,0.3);z-index:9999;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:8px';
+  b.innerHTML='📲 ホーム画面に追加 <span style="opacity:0.7;font-size:12px">✕</span>';
+  b.onclick=function(){
+    if(deferredPrompt){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function(){deferredPrompt=null;b.remove()});
+    }
+  };
+  b.querySelector('span').onclick=function(e){e.stopPropagation();b.remove()};
+  document.body.appendChild(b);
+}
+</script>
+</body>
+</html>
